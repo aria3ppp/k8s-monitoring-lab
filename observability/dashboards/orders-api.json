@@ -1,0 +1,304 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Request rate by API version",
+      "description": "Total requests per second, split by v1 and v2.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (api_version) (rate(http_requests_total[5m]))",
+          "legendFormat": "{{api_version}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "5xx error ratio by API version",
+      "description": "Share of requests returning 5xx. Keep this at zero during migrations and rollouts.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (api_version) (rate(http_requests_total{status=~\"5..\"}[5m])) / sum by (api_version) (rate(http_requests_total[5m]))",
+          "legendFormat": "{{api_version}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "p95 latency by API version",
+      "description": "95th percentile request latency, computed from the app histogram.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, api_version) (rate(http_request_duration_seconds_bucket[5m])))",
+          "legendFormat": "p95 {{api_version}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Request split: stable vs canary",
+      "description": "Uses the track pod label exposed by the ServiceMonitor. Set canary.weight to 10, 50, then 100.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (track) (rate(http_requests_total[5m]))",
+          "legendFormat": "{{track}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Orders created",
+      "description": "Business counter, split by API version.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (api_version) (rate(orders_created_total[5m]))",
+          "legendFormat": "{{api_version}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Database pool",
+      "description": "Pool usage reported by pgx.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "db_pool_in_use",
+          "legendFormat": "in use ({{pod}})",
+          "refId": "A"
+        },
+        {
+          "expr": "db_pool_open_connections",
+          "legendFormat": "open ({{pod}})",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "Demo checklist",
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 40
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "### Live evolution demo\n1. Start loadgen: `cd lab/loadgen && go run . -url http://api.lab.test -api v1 -rps 20`\n2. Merge the expand migration; watch error ratio stay at 0.\n3. Deploy the dual-write v2 canary; watch the track split.\n4. Raise canary weight 10 -> 50 -> 100; p95 and errors must stay flat.\n5. Check `/api/v2/orders` returns the nested envelope while `/api/v1/orders` is unchanged.\n6. Promote stable, then remove v1 only after the v1 request rate reaches zero."
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "5xx error ratio by track",
+      "description": "Error ratio for stable vs canary during a rollout.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 32
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (track) (rate(http_requests_total{status=~\"5..\"}[5m])) / sum by (track) (rate(http_requests_total[5m]))",
+          "legendFormat": "{{track}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "p95 latency by track",
+      "description": "Latency comparison between stable and canary.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 32
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, track) (rate(http_request_duration_seconds_bucket[5m])))",
+          "legendFormat": "{{track}}",
+          "refId": "A"
+        }
+      ]
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "tags": [
+    "orders",
+    "lab",
+    "red"
+  ],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "title": "Orders API \u2014 RED and rollout",
+  "uid": "orders-api-red",
+  "version": 1,
+  "weekStart": ""
+}

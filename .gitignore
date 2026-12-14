@@ -1,0 +1,11 @@
+.kube/
+.multipass-data/
+*.kubeconfig
+.env
+infra/gitea/data/
+observability/grafana-data/
+*.log
+
+# app and deploy state live in their own Git repositories
+/orders-api/
+/orders-deploy/

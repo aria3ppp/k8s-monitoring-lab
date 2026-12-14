@@ -1,0 +1,37 @@
+#cloud-config
+# Shared cloud-init for all three MicroK8s nodes.
+# Multipass sets the hostname from the instance name, so do not set one here.
+package_update: true
+packages:
+  - open-iscsi
+  - multipath-tools
+  - curl
+  - jq
+  - ca-certificates
+
+write_files:
+  - path: /etc/modules-load.d/k8s.conf
+    content: |
+      overlay
+      br_netfilter
+      iscsi_tcp
+  - path: /etc/sysctl.d/99-k8s.conf
+    content: |
+      net.bridge.bridge-nf-call-iptables = 1
+      net.bridge.bridge-nf-call-ip6tables = 1
+      net.ipv4.ip_forward = 1
+
+runcmd:
+  - swapoff -a
+  - sed -ri '/\sswap\s/s/^#?/#/' /etc/fstab
+  - modprobe overlay
+  - modprobe br_netfilter
+  - modprobe iscsi_tcp
+  - sysctl --system
+  - systemctl enable --now iscsid
+  # Disable multipathd so it does not claim Longhorn devices.
+  - systemctl disable --now multipathd.socket multipathd.service || true
+  - snap install microk8s --classic --channel=1.36/stable
+  - usermod -aG microk8s ubuntu
+  - snap refresh --hold microk8s
+  - microk8s status --wait-ready --timeout 600
